@@ -1,5 +1,5 @@
 // @ts-check
-import { defineConfig } from "astro/config";
+import { defineConfig, envField } from "astro/config";
 
 import tailwindcss from "@tailwindcss/vite";
 
@@ -28,6 +28,15 @@ export default defineConfig({
       filter: (page) => !page.includes("/api/"),
     }),
   ],
+
+  // Variables validadas al arrancar: si falta alguna, Astro falla temprano
+  // en lugar de descubrirlo cuando alguien intenta enviar el formulario.
+  env: {
+    schema: {
+      RESEND_API_KEY: envField.string({ context: "server", access: "secret" }),
+      CONTACT_TO_EMAIL: envField.string({ context: "server", access: "secret" }),
+    },
+  },
 
   vite: {
     plugins: [tailwindcss()],

@@ -1,3 +1,4 @@
+import { actions, isInputError } from "astro:actions";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useState } from "react";
@@ -14,18 +15,15 @@ const DEFAULTS: ContactFormValues = {
   correo: "",
   telefono: "",
   mensaje: "",
+  sitio: "",
 };
 
+/** Envía con la Astro Action; traduce cualquier fallo a un mensaje para la persona. */
 async function sendContact(values: ContactFormValues) {
-  const res = await fetch("/api/contact", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(values),
-  });
-  if (!res.ok) {
-    const data = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? "No se pudo enviar el mensaje.");
-  }
+  const { error } = await actions.contact(values);
+  if (!error) return;
+  if (isInputError(error)) throw new Error("Revisa los campos marcados e inténtalo de nuevo.");
+  throw new Error(error.message || "No se pudo enviar el mensaje.");
 }
 
 export default function ContactForm() {
@@ -89,6 +87,14 @@ export default function ContactForm() {
           error={errors.mensaje?.message}
           {...register("mensaje")}
         />
+
+        {/* Campo trampa para bots: fuera de pantalla y fuera del orden de tabulación. */}
+        <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
+          <label>
+            No llenar
+            <input type="text" tabIndex={-1} autoComplete="off" {...register("sitio")} />
+          </label>
+        </div>
 
         <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between md:col-span-2">
           <p className="text-xs leading-relaxed text-muted">
