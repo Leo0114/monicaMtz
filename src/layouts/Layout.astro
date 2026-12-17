@@ -81,11 +81,17 @@ const ogImage = new URL("/logo.png", Astro.site ?? SITE.url).href;
     <ScrollTop />
 
     <script>
-      import { initSmoothScroll } from "@/scripts/smooth-scroll";
+      import { initAnchorLinks, initSmoothScroll, scrollToSection } from "@/scripts/smooth-scroll";
 
       initSmoothScroll();
+      initAnchorLinks();
+
       document.addEventListener("astro:after-swap", () => {
-        window.mmLenis?.scrollTo(0, { immediate: true, force: true });
+        if (location.hash) {
+          requestAnimationFrame(() => scrollToSection(location.hash));
+        } else {
+          window.mmLenis?.scrollTo(0, { immediate: true, force: true });
+        }
       });
     </script>
   </body>

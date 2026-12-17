@@ -8,8 +8,8 @@ interface Props {
   /** Accessible label for the group; also rendered when `showTitle`. */
   title?: string;
   eyebrow?: string;
-  /** `mosaic` gives the first image a hero cell; `grid` keeps every cell equal; `masonry` keeps natural aspect ratio in columns without cropping. */
-  layout?: "mosaic" | "grid" | "masonry";
+  /** `mosaic` gives the first image a hero cell; `grid` keeps every cell equal; `masonry` keeps natural aspect ratio in columns; `showcase` renders an uncropped responsive poster grid. */
+  layout?: "mosaic" | "grid" | "masonry" | "showcase";
   /** Custom row height for desktop / tablet — accepts any CSS value (e.g. "18rem"). */
   rowHeight?: string;
   /** Custom row height for mobile screens (< sm). Defaults to 11.5rem if rowHeight is set. */
@@ -18,6 +18,8 @@ interface Props {
   containMobile?: boolean;
   /** 0-based indices of images that should focus on the top (e.g. faces). */
   focusTop?: number[];
+  /** Optional custom captions/alt texts mapped by image order. */
+  captions?: string[];
   class?: string;
 }
 
@@ -30,6 +32,7 @@ const {
   mobileRowHeight,
   containMobile = false,
   focusTop = [],
+  captions = [],
   class: className = "",
 } = Astro.props;
 
@@ -53,10 +56,12 @@ const toLabel = (path: string) =>
 const images = Object.entries(modules)
   .filter(([path]) => path.includes(`/assets/${name}/`))
   .sort(([a], [b]) => a.localeCompare(b))
-  .map(([path, mod]) => ({ src: mod.default, label: toLabel(path) }));
+  .map(([path, mod], i) => ({ src: mod.default, label: captions[i] ?? toLabel(path) }));
 
 const galleryId = `pswp-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 const isMasonry = layout === "masonry";
+const isShowcase = layout === "showcase";
+const isUncropped = isMasonry || isShowcase;
 const hasCustomRows = Boolean(rowHeight || mobileRowHeight);
 
 /**
@@ -92,14 +97,14 @@ const mosaicSpans = [
         id={galleryId}
         data-pswp-gallery
         class:list={[
-          isMasonry
-            ? "columns-1 min-[480px]:columns-2 lg:columns-3 gap-4 md:gap-6 [column-fill:_balance]"
-            : "grid grid-cols-2 gap-3 sm:gap-4",
-          !isMasonry && !hasCustomRows && "auto-rows-[13rem] sm:auto-rows-[11rem] lg:auto-rows-[13rem]",
-          !isMasonry && hasCustomRows && "gallery-custom-rows",
-          !isMasonry && (layout === "mosaic" ? "sm:grid-cols-6" : "sm:grid-cols-3"),
+          isMasonry && "columns-1 min-[480px]:columns-2 lg:columns-3 gap-4 md:gap-6 [column-fill:_balance]",
+          isShowcase && "grid grid-cols-2 items-center gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-5",
+          !isUncropped && "grid grid-cols-2 gap-3 sm:gap-4",
+          !isUncropped && !hasCustomRows && "auto-rows-[13rem] sm:auto-rows-[11rem] lg:auto-rows-[13rem]",
+          !isUncropped && hasCustomRows && "gallery-custom-rows",
+          !isUncropped && (layout === "mosaic" ? "sm:grid-cols-6" : "sm:grid-cols-3"),
         ]}
-        style={!isMasonry && hasCustomRows
+        style={!isUncropped && hasCustomRows
           ? {
               "--mobile-row-h": mobileRowHeight || "11.5rem",
               "--desktop-row-h": rowHeight || "13rem",
@@ -108,6 +113,7 @@ const mosaicSpans = [
       >
         {images.map(({ src, label }, i) => {
           const isTopFocused = focusTop.includes(i);
+          const isOddLastShowcase = isShowcase && images.length % 2 === 1 && i === images.length - 1;
           return (
             <a
               href={src.src}
@@ -120,28 +126,30 @@ const mosaicSpans = [
               class:list={[
                 "group relative block overflow-hidden rounded-[1.25rem] bg-surface shadow-[0_24px_50px_-32px] shadow-primary/50 transition-[scale] duration-500 ease-apple focus-visible:outline-offset-4 active:scale-[0.985] active:duration-150",
                 isMasonry && "break-inside-avoid mb-4 border border-line/60 md:mb-6",
-                !isMasonry && (layout === "mosaic"
+                isShowcase && "border border-line/60",
+                isOddLastShowcase && "max-sm:col-span-2 max-sm:mx-auto max-sm:w-3/4",
+                !isUncropped && (layout === "mosaic"
                   ? mosaicSpans[i % mosaicSpans.length]
                   : "sm:col-span-1"),
-                !isMasonry && layout === "mosaic" && i === 0 && "col-span-2 row-span-2",
-                !isMasonry && containMobile && "max-sm:p-1.5 max-sm:bg-surface/90",
+                !isUncropped && layout === "mosaic" && i === 0 && "col-span-2 row-span-2",
+                !isUncropped && containMobile && "max-sm:p-1.5 max-sm:bg-surface/90",
               ]}
             >
               <Image
                 src={src}
                 alt={label}
                 widths={[400, 800, 1200]}
-                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 92vw"
+                sizes={isShowcase ? "(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 48vw" : "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 92vw"}
                 loading={i < 4 ? "eager" : "lazy"}
                 class:list={[
                   "transition-transform duration-[1.2s] ease-apple group-hover:scale-[1.03]",
-                  isMasonry
+                  isUncropped
                     ? "w-full h-auto block"
                     : "size-full",
-                  !isMasonry && (containMobile
+                  !isUncropped && (containMobile
                     ? "max-sm:object-contain max-sm:rounded-xl sm:object-cover"
                     : "object-cover"),
-                  !isMasonry && isTopFocused && "object-top",
+                  !isUncropped && isTopFocused && "object-top",
                 ]}
               />
 

@@ -5,15 +5,17 @@ import FacetGrid from "@/components/facets/FacetGrid.astro";
 import FilmSection from "@/components/home/FilmSection.astro";
 import ContactCta from "@/components/shared/ContactCta.astro";
 import Gallery from "@/components/shared/Gallery.astro";
+import PremiereSection from "@/components/shared/PremiereSection.astro";
 import ScrollReveal from "@/components/shared/ScrollReveal";
 import YouTubeEmbed from "@/components/shared/YouTubeEmbed.astro";
 import SectionHeading from "@/components/ui/SectionHeading.astro";
 import { Button } from "@/components/ui/Button";
 import { datosHome } from "@/api/home";
+import fragilPoster from "@/assets/images/fragil/WhatsApp Image 2026-12-17 at 11.23.26 AM (3).jpeg";
 import productoraImage from "@/assets/images/productoraF.avif";
 import { FILM_VIDEO_ID } from "@/constants/site";
 
-const film = datosHome.cortometraje;
+const { cortometraje: film, estreno } = datosHome;
 const { productora, director, actrices, entrevistador } = film.elencoYEquipo;
 
 const CREDITS = [
@@ -42,7 +44,13 @@ const CREDITS = [
     >
   </FacetHero>
 
-  <section id="ver" class="scroll-mt-24 px-4 pb-8 md:px-8">
+  <PremiereSection
+    premiere={estreno}
+    poster={fragilPoster}
+    posterAlt={`Póster oficial de la microserie «${estreno.titulo}»`}
+  />
+
+  <section id="ver" class="scroll-mt-24 px-4 pt-20 pb-8 md:px-8 md:pt-28">
     <ScrollReveal client:visible blur className="mx-auto max-w-6xl">
       <YouTubeEmbed id={FILM_VIDEO_ID} title={film.titulo} />
     </ScrollReveal>
