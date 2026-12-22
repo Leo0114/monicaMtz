@@ -1,0 +1,210 @@
+---
+import { FiPause, FiPlay, FiVolume2, FiVolumeX } from "react-icons/fi";
+
+interface Props {
+  src: string;
+  label?: string;
+  ariaLabel?: string;
+  aspect?: "portrait" | "vertical" | "square" | "video";
+  /** Dimensiones intrínsecas del video; evitan recorte y CLS. */
+  width?: number;
+  height?: number;
+  poster?: string;
+  class?: string;
+}
+
+const {
+  src,
+  label = "Teaser vertical",
+  ariaLabel = "Video promocional",
+  aspect = "portrait",
+  width,
+  height,
+  poster,
+  class: className = "",
+} = Astro.props;
+
+const ASPECT_CLASSES = {
+  portrait: "aspect-[9/16]",
+  vertical: "aspect-[12/17]",
+  square: "aspect-square",
+  video: "aspect-video",
+} as const;
+
+const hasDimensions = Boolean(width && height);
+const frameStyle = hasDimensions ? `aspect-ratio: ${width} / ${height};` : undefined;
+// Sin poster, #t=0.001 fuerza a iOS Safari a decodificar y pintar el primer fotograma.
+const videoSrc = poster || src.includes("#") ? src : `${src}#t=0.001`;
+---
+
+<figure data-promo-player class:list={["group relative", className]}>
+  <div
+    style={frameStyle}
+    class:list={[
+      "relative overflow-hidden rounded-[1.75rem] border border-line bg-bgColor shadow-[0_40px_80px_-40px] shadow-black/60",
+      !hasDimensions && ASPECT_CLASSES[aspect],
+    ]}
+  >
+    <video
+      data-promo-video
+      src={videoSrc}
+      poster={poster}
+      width={width}
+      height={height}
+      aria-label={ariaLabel}
+      playsinline
+      loop
+      muted
+      preload="metadata"
+      class="size-full cursor-pointer object-cover"
+    />
+  </div>
+
+  <figcaption class="mt-3.5 flex items-center justify-between gap-3 px-1">
+    <span class="truncate text-[0.65rem] tracking-[0.22em] text-muted uppercase">
+      {label}
+    </span>
+
+    <div class="flex shrink-0 items-center gap-2">
+      <button
+        type="button"
+        data-promo-toggle
+        aria-label="Reproducir o pausar video"
+        aria-pressed="false"
+        class="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-line bg-bgColor text-ink transition-[border-color,color,transform] duration-300 ease-apple hover:border-primary hover:text-primary active:scale-[0.96]"
+      >
+        <span data-icon-play class="flex items-center justify-center">
+          <FiPlay className="size-3.5 translate-x-[0.5px]" />
+        </span>
+        <span data-icon-pause class="hidden items-center justify-center">
+          <FiPause className="size-3.5" />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        data-promo-mute
+        aria-label="Activar sonido"
+        aria-pressed="false"
+        class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bgColor px-3 text-[0.62rem] font-medium tracking-[0.18em] text-ink uppercase transition-[border-color,color,transform] duration-300 ease-apple hover:border-primary hover:text-primary active:scale-[0.96]"
+      >
+        <span data-icon-muted class="flex items-center justify-center">
+          <FiVolumeX className="size-3.5" />
+        </span>
+        <span data-icon-unmuted class="hidden items-center justify-center">
+          <FiVolume2 className="size-3.5" />
+        </span>
+        <span data-mute-label>Audio</span>
+      </button>
+    </div>
+  </figcaption>
+</figure>
+
+<script>
+  let cleanups: Array<() => void> = [];
+
+  function initPromoPlayers() {
+    destroyPromoPlayers();
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const players = document.querySelectorAll<HTMLElement>("[data-promo-player]");
+
+    players.forEach((host) => {
+      const video = host.querySelector<HTMLVideoElement>("[data-promo-video]");
+      const toggleBtn = host.querySelector<HTMLButtonElement>("[data-promo-toggle]");
+      const muteBtn = host.querySelector<HTMLButtonElement>("[data-promo-mute]");
+      if (!video || !toggleBtn || !muteBtn) return;
+
+      const iconPlay = toggleBtn.querySelector<HTMLElement>("[data-icon-play]");
+      const iconPause = toggleBtn.querySelector<HTMLElement>("[data-icon-pause]");
+      const iconMuted = muteBtn.querySelector<HTMLElement>("[data-icon-muted]");
+      const iconUnmuted = muteBtn.querySelector<HTMLElement>("[data-icon-unmuted]");
+      const muteLabel = muteBtn.querySelector<HTMLElement>("[data-mute-label]");
+
+      let userPaused = false;
+
+      const syncPlayUI = () => {
+        const playing = !video.paused && !video.ended;
+        toggleBtn.setAttribute("aria-pressed", String(playing));
+        toggleBtn.setAttribute("aria-label", playing ? "Pausar video" : "Reproducir video");
+        iconPlay?.classList.toggle("hidden", playing);
+        iconPlay?.classList.toggle("flex", !playing);
+        iconPause?.classList.toggle("hidden", !playing);
+        iconPause?.classList.toggle("flex", playing);
+      };
+
+      const syncMuteUI = () => {
+        const unmuted = !video.muted;
+        muteBtn.setAttribute("aria-pressed", String(unmuted));
+        muteBtn.setAttribute("aria-label", unmuted ? "Silenciar video" : "Activar sonido");
+        iconMuted?.classList.toggle("hidden", unmuted);
+        iconMuted?.classList.toggle("flex", !unmuted);
+        iconUnmuted?.classList.toggle("hidden", !unmuted);
+        iconUnmuted?.classList.toggle("flex", unmuted);
+        if (muteLabel) muteLabel.textContent = unmuted ? "Silenciar" : "Audio";
+      };
+
+      const togglePlayback = () => {
+        if (video.paused) {
+          userPaused = false;
+          void video.play().catch(() => {});
+        } else {
+          userPaused = true;
+          video.pause();
+        }
+      };
+
+      const toggleMute = () => {
+        video.muted = !video.muted;
+        if (!video.muted && video.paused) {
+          userPaused = false;
+          void video.play().catch(() => {});
+        }
+        syncMuteUI();
+      };
+
+      video.addEventListener("click", togglePlayback);
+      video.addEventListener("play", syncPlayUI);
+      video.addEventListener("pause", syncPlayUI);
+      toggleBtn.addEventListener("click", togglePlayback);
+      muteBtn.addEventListener("click", toggleMute);
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              if (!prefersReducedMotion && !userPaused && video.paused) {
+                void video.play().catch(() => {});
+              }
+            } else if (!video.paused) {
+              video.pause();
+            }
+          }
+        },
+        { threshold: 0.35 },
+      );
+
+      observer.observe(video);
+      syncPlayUI();
+      syncMuteUI();
+
+      cleanups.push(() => {
+        observer.disconnect();
+        video.pause();
+        video.removeEventListener("click", togglePlayback);
+        video.removeEventListener("play", syncPlayUI);
+        video.removeEventListener("pause", syncPlayUI);
+        toggleBtn.removeEventListener("click", togglePlayback);
+        muteBtn.removeEventListener("click", toggleMute);
+      });
+    });
+  }
+
+  function destroyPromoPlayers() {
+    cleanups.forEach((fn) => fn());
+    cleanups = [];
+  }
+
+  document.addEventListener("astro:page-load", initPromoPlayers);
+  document.addEventListener("astro:before-swap", destroyPromoPlayers);
+</script>
